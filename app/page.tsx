@@ -1,10 +1,19 @@
+import { headers } from "next/headers";
 import { DownloadButton } from "@/components/download-button";
+import { detectPlatform, getPlatformLabel, isPaidDownloadSupported } from "@/lib/download";
 import { formatUsd, siteConfig } from "@/lib/site-config";
 import { isStripeConfigured } from "@/lib/stripe";
 
-export default function Home() {
+export default async function Home() {
+  const requestHeaders = await headers();
+  const platform = detectPlatform(requestHeaders.get("user-agent"));
+  const platformLabel = getPlatformLabel(platform);
   const stripeReady = isStripeConfigured();
-  const priceLabel = `Pay ${formatUsd(siteConfig.priceUsd)} and download`;
+  const paidDownloadSupported = isPaidDownloadSupported(platform);
+  const paidCheckoutEnabled = stripeReady && paidDownloadSupported;
+  const priceLabel = paidDownloadSupported
+    ? `Download for ${platformLabel}`
+    : `Paid download unavailable for ${platformLabel}`;
 
   return (
     <main className="grid-lines min-h-screen">
@@ -113,12 +122,12 @@ export default function Home() {
                 {formatUsd(siteConfig.priceUsd)}
               </p>
               <p className="mt-3 text-base leading-7 text-[var(--color-muted)]">
-                Charge for the smoothest checkout flow, keep the source public, and send supporters straight to the latest release.
+                Charge for the smoothest checkout flow, keep the source public, and start the direct asset download after payment.
               </p>
             </div>
 
             <div className="mt-7 space-y-4">
-              <DownloadButton label={priceLabel} disabled={!stripeReady} />
+              <DownloadButton label={priceLabel} disabled={!paidCheckoutEnabled} />
               <a
                 href={siteConfig.releasesUrl}
                 target="_blank"
@@ -136,6 +145,10 @@ export default function Home() {
               {!stripeReady ? (
                 <p className="rounded-2xl border border-amber-200/10 bg-amber-200/5 px-4 py-3 text-amber-100">
                   Set `STRIPE_SECRET_KEY` to enable website payments.
+                </p>
+              ) : !paidDownloadSupported ? (
+                <p className="rounded-2xl border border-amber-200/10 bg-amber-200/5 px-4 py-3 text-amber-100">
+                  Paid checkout is not available for {platformLabel} yet. Use the free GitHub release instead.
                 </p>
               ) : null}
             </div>

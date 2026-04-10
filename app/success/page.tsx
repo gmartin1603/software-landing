@@ -1,4 +1,14 @@
 import Link from "next/link";
+import { headers } from "next/headers";
+import { AutoDownload } from "@/components/auto-download";
+import {
+  detectPlatform,
+  getDownloadRouteUrl,
+  getDownloadUrl,
+  getPlatformLabel,
+  hasDirectDownloadUrl,
+  isPaidDownloadSupported,
+} from "@/lib/download";
 import { isDownloadEmailConfigured } from "@/lib/email";
 import { formatUsd, siteConfig } from "@/lib/site-config";
 import { getStripeServerClient, isStripeConfigured } from "@/lib/stripe";
@@ -11,6 +21,11 @@ type SuccessPageProps = {
 
 export default async function SuccessPage({ searchParams }: SuccessPageProps) {
   const { session_id: sessionId } = await searchParams;
+  const requestHeaders = await headers();
+  const platform = detectPlatform(requestHeaders.get("user-agent"));
+  const resolvedDownloadUrl = getDownloadUrl(platform);
+  const downloadRouteUrl = getDownloadRouteUrl();
+  const platformLabel = getPlatformLabel(platform);
 
   let paymentVerified = false;
   let customerEmail: string | null = null;
@@ -29,6 +44,18 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
     }
   }
 
+  const paidDownloadSupported = isPaidDownloadSupported(platform);
+  const canAutoDownload =
+    paymentVerified && paidDownloadSupported && hasDirectDownloadUrl(platform);
+  const downloadRouteLabel = canAutoDownload
+    ? `Download for ${platformLabel}`
+    : "Open latest release";
+  const resolvedAssetLabel = canAutoDownload
+    ? `${platformLabel} download asset`
+    : paidDownloadSupported
+      ? "Fallback release destination"
+      : "Public release page";
+
   return (
     <main className="grid-lines min-h-screen px-6 py-10 sm:px-10 lg:px-14">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-3xl items-center justify-center">
@@ -36,12 +63,15 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
           <p className="text-xs uppercase tracking-[0.32em] text-amber-200/70">
             Checkout success
           </p>
+          <AutoDownload downloadUrl={downloadRouteUrl} enabled={canAutoDownload} />
           <h1 className="mt-4 font-display text-4xl text-[var(--color-paper)] sm:text-5xl">
             {paymentVerified ? "Payment received." : "Payment confirmation is still pending."}
           </h1>
           <p className="mt-5 text-base leading-8 text-[var(--color-muted)]">
             {paymentVerified
-              ? `Thanks for supporting ${siteConfig.projectName}. The same public release is available below, and ${emailDeliveryReady ? "the Stripe webhook can send the download link to the checkout email as well." : "Stripe will use the checkout email for the payment receipt."}`
+              ? canAutoDownload
+                ? `Thanks for supporting ${siteConfig.projectName}. We detected ${platformLabel} and will start that download automatically. ${emailDeliveryReady ? "The Stripe webhook can send the same download link to the checkout email as well." : "Stripe will use the checkout email for the payment receipt."}`
+                : `Thanks for supporting ${siteConfig.projectName}. Paid downloads are not configured for ${platformLabel}, so this page falls back to the public release page.`
               : "If Stripe has not redirected back with a valid session yet, you can still grab the latest release from GitHub while you verify the payment status in Stripe."}
           </p>
 
@@ -50,7 +80,34 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
               Purchase amount: <span className="text-[var(--color-paper)]">{formatUsd(siteConfig.priceUsd)}</span>
             </p>
             <p>
-              Download destination:{" "}
+              Download route:{" "}
+              <a
+                href={downloadRouteUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-amber-100 underline decoration-amber-200/40 underline-offset-4"
+                title={downloadRouteUrl}
+              >
+                {downloadRouteLabel}
+              </a>
+            </p>
+            <p>
+              Resolved asset:{" "}
+              <a
+                href={resolvedDownloadUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-amber-100 underline decoration-amber-200/40 underline-offset-4"
+                title={resolvedDownloadUrl}
+              >
+                {resolvedAssetLabel}
+              </a>
+            </p>
+            <p>
+              Detected platform: <span className="text-[var(--color-paper)]">{platformLabel}</span>
+            </p>
+            <p>
+              Release notes:{" "}
               <a
                 href={siteConfig.releasesUrl}
                 target="_blank"
@@ -76,12 +133,13 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
 
           <div className="mt-8 flex flex-col gap-4 sm:flex-row">
             <a
-              href={siteConfig.releasesUrl}
+              href={downloadRouteUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-14 items-center justify-center rounded-full border border-amber-300/70 bg-amber-200 px-6 text-sm font-semibold uppercase tracking-[0.24em] text-stone-950 transition hover:-translate-y-0.5 hover:bg-amber-100"
+              title={downloadRouteUrl}
             >
-              Open latest release
+              {downloadRouteLabel}
             </a>
             <Link
               href="/"

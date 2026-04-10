@@ -1,4 +1,12 @@
+import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import {
+  detectPlatform,
+  getDownloadRouteUrl,
+  getDownloadUrl,
+  getPlatformLabel,
+  isPaidDownloadSupported,
+} from "@/lib/download";
 import { formatUsd, siteConfig } from "@/lib/site-config";
 import { getStripeServerClient, isStripeConfigured } from "@/lib/stripe";
 
@@ -11,6 +19,19 @@ export async function POST() {
   }
 
   try {
+    const requestHeaders = await headers();
+    const platform = detectPlatform(requestHeaders.get("user-agent"));
+
+    if (!isPaidDownloadSupported(platform)) {
+      return NextResponse.json(
+        {
+          error: `Paid download is not available for ${getPlatformLabel(platform)} yet. Use the free GitHub release instead.`,
+        },
+        { status: 400 },
+      );
+    }
+
+    const downloadUrl = getDownloadUrl(platform);
     const stripe = getStripeServerClient();
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -32,10 +53,13 @@ export async function POST() {
         },
       ],
       metadata: {
-        download_url: siteConfig.releasesUrl,
+        download_url: getDownloadRouteUrl(),
+        resolved_download_url: downloadUrl,
+        release_url: siteConfig.releasesUrl,
         repo_url: siteConfig.repoUrl,
         project_name: siteConfig.projectName,
         purchase_amount: formatUsd(siteConfig.priceUsd),
+        platform,
       },
     });
 
