@@ -12,20 +12,25 @@ import {
 import { isDownloadEmailConfigured } from "@/lib/email";
 import { formatUsd, siteConfig } from "@/lib/site-config";
 import { getStripeServerClient, isStripeConfigured } from "@/lib/stripe";
+import { defaultThemeId, resolveThemeId, themesWithGridLines } from "@/lib/themes";
 
 type SuccessPageProps = {
   searchParams: Promise<{
     session_id?: string;
+    theme?: string | string[];
   }>;
 };
 
 export default async function SuccessPage({ searchParams }: SuccessPageProps) {
-  const { session_id: sessionId } = await searchParams;
+  const { session_id: sessionId, theme } = await searchParams;
   const requestHeaders = await headers();
   const platform = detectPlatform(requestHeaders.get("user-agent"));
   const resolvedDownloadUrl = getDownloadUrl(platform);
   const downloadRouteUrl = getDownloadRouteUrl();
   const platformLabel = getPlatformLabel(platform);
+  const selectedTheme = resolveThemeId(theme) ?? defaultThemeId;
+  const usesGridLines = themesWithGridLines.includes(selectedTheme);
+  const homeHref = `/?theme=${selectedTheme}`;
 
   let paymentVerified = false;
   let customerEmail: string | null = null;
@@ -57,17 +62,23 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
       : "Public release page";
 
   return (
-    <main className="grid-lines min-h-screen px-6 py-10 sm:px-10 lg:px-14">
+    <main
+      className={`theme-shell theme-${selectedTheme} theme-status-shell ${usesGridLines ? "grid-lines" : ""} min-h-screen px-6 py-10 sm:px-10 lg:px-14`}
+    >
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-3xl items-center justify-center">
-        <section className="panel w-full rounded-[2rem] p-8 sm:p-10">
-          <p className="text-xs uppercase tracking-[0.32em] text-amber-200/70">
+        <section className="panel theme-status-panel w-full rounded-[2rem] p-8 sm:p-10">
+          <p className="theme-status-eyebrow text-xs uppercase tracking-[0.32em]">
             Checkout success
           </p>
-          <AutoDownload downloadUrl={downloadRouteUrl} enabled={canAutoDownload} />
-          <h1 className="mt-4 font-display text-4xl text-[var(--color-paper)] sm:text-5xl">
+          <AutoDownload
+            downloadUrl={downloadRouteUrl}
+            enabled={canAutoDownload}
+            className="theme-status-autodownload mt-3 text-sm leading-7"
+          />
+          <h1 className="theme-status-title mt-4 font-display text-4xl sm:text-5xl">
             {paymentVerified ? "Payment received." : "Payment confirmation is still pending."}
           </h1>
-          <p className="mt-5 text-base leading-8 text-[var(--color-muted)]">
+          <p className="theme-status-copy mt-5 text-base leading-8">
             {paymentVerified
               ? canAutoDownload
                 ? `Thanks for supporting ${siteConfig.projectName}. We detected ${platformLabel} and will start that download automatically. ${emailDeliveryReady ? "The Stripe webhook can send the same download link to the checkout email as well." : "Stripe will use the checkout email for the payment receipt."}`
@@ -75,9 +86,9 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
               : "If Stripe has not redirected back with a valid session yet, you can still grab the latest release from GitHub while you verify the payment status in Stripe."}
           </p>
 
-          <div className="mt-8 grid gap-4 rounded-[1.6rem] border border-white/8 bg-black/15 p-6 text-sm leading-7 text-[var(--color-muted)]">
+          <div className="theme-status-meta mt-8 grid gap-4 rounded-[1.6rem] p-6 text-sm leading-7">
             <p>
-              Purchase amount: <span className="text-[var(--color-paper)]">{formatUsd(siteConfig.priceUsd)}</span>
+              Purchase amount: <span className="theme-status-strong">{formatUsd(siteConfig.priceUsd)}</span>
             </p>
             <p>
               Download route:{" "}
@@ -85,7 +96,7 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
                 href={downloadRouteUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-amber-100 underline decoration-amber-200/40 underline-offset-4"
+                className="theme-status-link"
                 title={downloadRouteUrl}
               >
                 {downloadRouteLabel}
@@ -97,14 +108,14 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
                 href={resolvedDownloadUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-amber-100 underline decoration-amber-200/40 underline-offset-4"
+                className="theme-status-link"
                 title={resolvedDownloadUrl}
               >
                 {resolvedAssetLabel}
               </a>
             </p>
             <p>
-              Detected platform: <span className="text-[var(--color-paper)]">{platformLabel}</span>
+              Detected platform: <span className="theme-status-strong">{platformLabel}</span>
             </p>
             <p>
               Release notes:{" "}
@@ -112,18 +123,18 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
                 href={siteConfig.releasesUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-amber-100 underline decoration-amber-200/40 underline-offset-4"
+                className="theme-status-link"
               >
                 {siteConfig.releasesUrl}
               </a>
             </p>
             <p>
               Receipt email:{" "}
-              <span className="text-[var(--color-paper)]">{customerEmail ?? "Captured by Stripe when available"}</span>
+              <span className="theme-status-strong">{customerEmail ?? "Captured by Stripe when available"}</span>
             </p>
             <p>
               Follow-up email:{" "}
-              <span className="text-[var(--color-paper)]">
+              <span className="theme-status-strong">
                 {emailDeliveryReady
                   ? "Enabled through the Stripe webhook"
                   : "Optional. Configure Resend to send a download email."}
@@ -136,14 +147,14 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
               href={downloadRouteUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-14 items-center justify-center rounded-full border border-amber-300/70 bg-amber-200 px-6 text-sm font-semibold uppercase tracking-[0.24em] text-stone-950 transition hover:-translate-y-0.5 hover:bg-amber-100"
+              className="theme-status-primary inline-flex min-h-14 items-center justify-center rounded-full px-6 text-sm font-semibold uppercase tracking-[0.24em] transition hover:-translate-y-0.5"
               title={downloadRouteUrl}
             >
               {downloadRouteLabel}
             </a>
             <Link
-              href="/"
-              className="inline-flex min-h-14 items-center justify-center rounded-full border border-white/12 px-6 text-sm font-semibold uppercase tracking-[0.24em] text-[var(--color-paper)] transition hover:-translate-y-0.5 hover:border-amber-200/40 hover:bg-white/5"
+              href={homeHref}
+              className="theme-status-secondary inline-flex min-h-14 items-center justify-center rounded-full px-6 text-sm font-semibold uppercase tracking-[0.24em] transition hover:-translate-y-0.5"
             >
               Back to website
             </Link>

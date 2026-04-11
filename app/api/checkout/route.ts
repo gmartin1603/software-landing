@@ -9,8 +9,9 @@ import {
 } from "@/lib/download";
 import { formatUsd, siteConfig } from "@/lib/site-config";
 import { getStripeServerClient, isStripeConfigured } from "@/lib/stripe";
+import { resolveThemeId } from "@/lib/themes";
 
-export async function POST() {
+export async function POST(request: Request) {
   if (!isStripeConfigured()) {
     return NextResponse.json(
       { error: "Stripe is not configured. Set STRIPE_SECRET_KEY first." },
@@ -19,8 +20,10 @@ export async function POST() {
   }
 
   try {
+    const payload = (await request.json().catch(() => ({}))) as { theme?: string | null };
     const requestHeaders = await headers();
     const platform = detectPlatform(requestHeaders.get("user-agent"));
+    const themeId = resolveThemeId(payload.theme);
 
     if (!isPaidDownloadSupported(platform)) {
       return NextResponse.json(
@@ -32,13 +35,23 @@ export async function POST() {
     }
 
     const downloadUrl = getDownloadUrl(platform);
+    const successUrl = new URL(`${siteConfig.siteUrl}/success`);
+    const cancelUrl = new URL(`${siteConfig.siteUrl}/cancel`);
+
+    successUrl.searchParams.set("session_id", "{CHECKOUT_SESSION_ID}");
+
+    if (themeId) {
+      successUrl.searchParams.set("theme", themeId);
+      cancelUrl.searchParams.set("theme", themeId);
+    }
+
     const stripe = getStripeServerClient();
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       billing_address_collection: "auto",
       customer_creation: "always",
-      success_url: `${siteConfig.siteUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${siteConfig.siteUrl}/cancel`,
+      success_url: successUrl.toString(),
+      cancel_url: cancelUrl.toString(),
       line_items: [
         {
           quantity: 1,
@@ -60,6 +73,7 @@ export async function POST() {
         project_name: siteConfig.projectName,
         purchase_amount: formatUsd(siteConfig.priceUsd),
         platform,
+        theme_id: themeId ?? "classic",
       },
     });
 

@@ -68,6 +68,20 @@ Change it with:
 NEXT_PUBLIC_DOWNLOAD_PRICE_USD=3
 ```
 
+## Themes
+
+Set the default landing page theme with:
+
+```env
+SITE_THEME=neon-editorial
+```
+
+Hide the in-page theme switcher with:
+
+```env
+SHOW_THEME_SWITCHER=false
+```
+
 ## Stripe notes
 
 - `STRIPE_SECRET_KEY` is required for website checkout.

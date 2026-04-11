@@ -6,12 +6,14 @@ type AutoDownloadProps = {
   downloadUrl: string;
   enabled: boolean;
   delayMs?: number;
+  className?: string;
 };
 
 export function AutoDownload({
   downloadUrl,
   enabled,
   delayMs = 1800,
+  className,
 }: AutoDownloadProps) {
   const startingSeconds = Math.max(1, Math.ceil(delayMs / 1000));
   const [secondsRemaining, setSecondsRemaining] = useState(startingSeconds);
@@ -40,7 +42,7 @@ export function AutoDownload({
   }
 
   return (
-    <p className="mt-3 text-sm leading-7 text-amber-100">
+    <p className={className ?? "mt-3 text-sm leading-7 text-amber-100"}>
       Starting your download in {secondsRemaining} second{secondsRemaining === 1 ? "" : "s"}...
     </p>
   );
